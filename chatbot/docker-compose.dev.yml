@@ -1,0 +1,69 @@
+version: '3.8'
+
+# Docker Compose para Desenvolvimento com Serviços Adicionais
+# Uso: docker-compose -f docker-compose.dev.yml up
+
+services:
+  chatbot-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatbot-api-dev
+    ports:
+      - "8000:8000"
+    environment:
+      - PYTHONUNBUFFERED=1
+      - PYTHONDONTWRITEBYTECODE=1
+      - ENV=development
+      - DEBUG=true
+    env_file:
+      - .env
+    volumes:
+      # Hot reload em desenvolvimento
+      - ./chatbot:/app/chatbot
+      - ./tests:/app/tests
+    networks:
+      - chatbot-network
+    restart: unless-stopped
+    command: >
+      uvicorn chatbot.app:app 
+      --host 0.0.0.0 
+      --port 8000 
+      --reload 
+      --reload-dirs=/app/chatbot
+    depends_on:
+      - postgres
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+
+  # PostgreSQL para desenvolvimento (opcional)
+  postgres:
+    image: postgres:15-alpine
+    container_name: chatbot-postgres-dev
+    environment:
+      POSTGRES_USER: chatbot
+      POSTGRES_PASSWORD: chatbot_dev_password
+      POSTGRES_DB: chatbot_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - chatbot-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U chatbot"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+networks:
+  chatbot-network:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  redis_data:

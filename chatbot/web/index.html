@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gerenciar Sessões LLM</title>
+    <style>
+        body { font-family: sans-serif; margin: 20px; background-color: #f4f4f9; }
+        header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px;}
+        h1 { color: #333; margin: 0; }
+        #session-list { list-style: none; padding: 0; }
+        .session-item { background: white; margin-bottom: 10px; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.1); display: flex; justify-content: space-between; align-items: center; }
+        .session-item a { text-decoration: none; color: #007bff; font-weight: bold; }
+
+        .session-item button, #new-session-btn, #logout-btn { 
+            color: white; 
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px; 
+            cursor: pointer;
+            }
+
+        .session-item button, #new-session-btn { 
+            background-color: #28a745; 
+        }
+        .session-item button:hover, #new-session-btn:hover { 
+            background-color: #218838; 
+        }
+
+        #logout-btn { 
+             background-color: #dc3545;
+            margin-left: 10px; 
+        }
+        #logout-btn:hover { 
+        background-color: #c82333;
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <h1>Sessões Ativas</h1>
+        <div>
+            <button id="new-session-btn" onclick="createNewSession()">+ Nova Sessão</button>
+            <button id="logout-btn" onclick="logout()">Sair</button>
+        </div>
+    </header>
+    
+    <ul id="session-list">
+        </ul>
+
+    <script>
+        //const ip = "localhost"
+        const ip = "34.192.198.244"
+        const API_BASE_URL = "http://"+ip+":8000";
+        const TOKEN = localStorage.getItem('access_token');
+        
+        // Redireciona para login se não houver token
+        if (!TOKEN) {
+            window.location.href = 'auth.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', loadSessions);
+
+        function getAuthHeaders() {
+            return {
+                'Authorization': `Bearer ${TOKEN}`,
+                'Content-Type': 'application/json'
+            };
+        }
+
+        function logout() {
+            localStorage.removeItem('access_token');
+            window.location.href = 'auth.html';
+        }
+
+        async function loadSessions() {
+            const listElement = document.getElementById('session-list');
+            listElement.innerHTML = '<li>Carregando sessões...</li>';
+            
+            try {
+                const response = await fetch(`${API_BASE_URL}/sessions`, {
+                    headers: getAuthHeaders()
+                });
+
+                if (response.status === 401) {
+                    alert('Sessão expirada. Faça login novamente.');
+                    logout();
+                    return;
+                }
+
+                const sessions = await response.json();
+                
+                listElement.innerHTML = ''; 
+                
+                if (sessions.length === 0) {
+                    listElement.innerHTML = '<li>Nenhuma sessão encontrada. Crie uma nova!</li>';
+                    return;
+                }
+
+                sessions.forEach(session => {
+                    const listItem = document.createElement('li');
+                    listItem.className = 'session-item';
+                    
+                    const textContent = document.createElement('span');
+                    
+                    const creationDate = new Date(session.created_at || Date.now()).toLocaleString();
+                    textContent.textContent = `Sessão ID: ${session.id} (Criada em: ${creationDate})`; 
+
+                    const button = document.createElement('button');
+                    button.textContent = 'Entrar na Conversa';
+                    button.onclick = () => window.location.href = `chat.html?id=${session.id}`;
+
+                    listItem.appendChild(textContent);
+                    listItem.appendChild(button);
+                    listElement.appendChild(listItem);
+                });
+
+            } catch (error) {
+                console.error('Erro ao carregar sessões:', error);
+                listElement.innerHTML = '<li>Erro ao conectar com a API. Verifique o console.</li>';
+            }
+        }
+
+        async function createNewSession() {
+        
+        const sessionTitle = "Nova Sessão - " + new Date().toLocaleString(); 
+        
+        try {
+            const response = await fetch(`${API_BASE_URL}/sessions`, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                
+                body: JSON.stringify({ 
+                    title: sessionTitle 
+                })
+            });
+            
+            if (response.status === 401) {
+                alert('Sessão expirada. Faça login novamente.');
+                logout();
+                return;
+            }
+
+            if (!response.ok) {
+                const errorData = await response.json();
+                console.error("Erro da API ao criar sessão:", errorData);
+                throw new Error(`Erro HTTP: ${response.status}. Detalhes no console.`);
+            }
+
+            const newSession = await response.json();
+            // Após criar, redireciona para a página de chat
+            window.location.href = `chat.html?id=${newSession.id}`;
+
+        } catch (error) {
+            console.error('Erro ao criar sessão:', error);
+            alert('Falha ao criar nova sessão. Verifique o console.');
+        }
+    }
+    </script>
+</body>
+</html>

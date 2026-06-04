@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Chat LLM</title>
+    <style>
+        body { font-family: sans-serif; margin: 0; display: flex; flex-direction: column; height: 100vh; background-color: #f4f4f9; }
+        header { padding: 15px; background-color: #007bff; color: white; display: flex; justify-content: space-between; align-items: center; }
+        #chat-window { flex-grow: 1; padding: 20px; overflow-y: auto; background-color: #e9ecef; }
+        #message-input-area { padding: 15px; background: white; border-top: 1px solid #ddd; display: flex; }
+        #message-input { flex-grow: 1; padding: 10px; border: 1px solid #ccc; border-radius: 5px; margin-right: 10px; }
+        #send-button { padding: 10px 20px; background-color: #28a745; color: white; border: none; border-radius: 5px; cursor: pointer; }
+        #send-button:hover { background-color: #218838; }
+        .message { margin-bottom: 15px; max-width: 70%; padding: 10px; border-radius: 15px; }
+        .user-message { background-color: #007bff; color: white; margin-left: auto; text-align: right; }
+        .llm-message { background-color: #fff; color: #333; margin-right: auto; box-shadow: 0 1px 2px rgba(0,0,0,0.1); }
+    </style>
+</head>
+<body>
+    <header>
+        <span>Chat com LLM | Sessão ID: <span id="session-id-display">...</span></span>
+        <a href="index.html" style="color: white; text-decoration: none;">&larr; Voltar para Sessões</a>
+    </header>
+    <div id="chat-window">
+        </div>
+    <div id="message-input-area">
+        <input type="text" id="message-input" placeholder="Digite sua mensagem..." autofocus>
+        <button id="send-button" onclick="sendMessage()">Enviar</button>
+    </div>
+
+    <script>
+        //const ip = "localhost"
+        const ip = "34.192.198.244"
+        const API_BASE_URL = "http://"+ip+":8000";
+        const TOKEN = localStorage.getItem('access_token');
+        let SESSION_ID = null;
+
+        // Redireciona para login se não houver token
+        if (!TOKEN) {
+            window.location.href = 'auth.html';
+        }
+
+        document.addEventListener('DOMContentLoaded', initChat);
+        document.getElementById('message-input').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') {
+                sendMessage();
+            }
+        });
+
+        function getAuthHeaders() {
+            return {
+                'Authorization': `Bearer ${TOKEN}`,
+                'Content-Type': 'application/json'
+            };
+        }
+
+        function initChat() {
+            const urlParams = new URLSearchParams(window.location.search);
+            SESSION_ID = urlParams.get('id');
+
+            if (!SESSION_ID) {
+                alert('ID da sessão não encontrado na URL.');
+                window.location.href = 'index.html';
+                return;
+            }
+
+            document.getElementById('session-id-display').textContent = SESSION_ID;
+            loadHistory();
+        }
+
+        function appendMessage(text, sender) {
+            const chatWindow = document.getElementById('chat-window');
+            const messageDiv = document.createElement('div');
+            messageDiv.className = `message ${sender}-message`;
+            messageDiv.textContent = text;
+            chatWindow.appendChild(messageDiv);
+            
+            chatWindow.scrollTop = chatWindow.scrollHeight;
+        }
+
+        async function loadHistory() {
+            const chatWindow = document.getElementById('chat-window');
+            chatWindow.innerHTML = '<p style="text-align: center;">Carregando histórico...</p>';
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/sessions/${SESSION_ID}/messages`, {
+                    headers: getAuthHeaders()
+                });
+
+                if (response.status === 401) {
+                    alert('Sessão expirada. Faça login novamente.');
+                    localStorage.removeItem('access_token');
+                    window.location.href = 'auth.html';
+                    return;
+                }
+                
+                const history = await response.json();
+                
+                chatWindow.innerHTML = ''; 
+                
+                if (history.length === 0) {
+                    chatWindow.innerHTML = '<p style="text-align: center;">Inicie uma nova conversa.</p>';
+                    return;
+                }
+
+                history.forEach(msg => {
+                    const sender = msg.role === 'user' ? 'user' : 'llm'; 
+                    appendMessage(msg.content, sender);
+                });
+
+            } catch (error) {
+                console.error('Erro ao carregar histórico:', error);
+                chatWindow.innerHTML = 'Ocorreu um erro ao carregar o histórico.';
+            }
+        }
+
+        async function sendMessage() {
+            const inputElement = document.getElementById('message-input');
+            const userMessage = inputElement.value.trim();
+
+            if (!userMessage) return;
+
+            inputElement.value = '';
+            document.getElementById('send-button').disabled = true;
+            
+            appendMessage(userMessage, 'user');
+
+            try {
+                const response = await fetch(`${API_BASE_URL}/sessions/${SESSION_ID}/messages`, {
+                    method: 'POST',
+                    headers: getAuthHeaders(),
+                    body: JSON.stringify({ "content": userMessage }) // Assumindo { "message": "..." }
+                });
+
+                if (response.status === 401) {
+                    alert('Sessão expirada. Faça login novamente.');
+                    localStorage.removeItem('access_token');
+                    window.location.href = 'auth.html';
+                    return;
+                }
+
+                if (!response.ok) {
+                    throw new Error(`Erro HTTP: ${response.status}`);
+                }
+
+                const llmResponse = await response.json();
+                
+                const llmText = llmResponse.reply || llmResponse.content || llmResponse.response || "Erro ao obter resposta da LLM.";
+                appendMessage(llmText, 'llm');
+
+            } catch (error) {
+                console.error('Erro ao enviar mensagem:', error);
+                appendMessage('Ocorreu um erro ao comunicar com a LLM.', 'llm');
+            } finally {
+                document.getElementById('send-button').disabled = false;
+            }
+        }
+    </script>
+</body>
+</html>

@@ -1,0 +1,39 @@
+[project]
+name = "chatbot"
+version = "0.1.0"
+description = ""
+authors = [
+    {name = "Luis Enilton",email = "110181744+LuisEnilton@users.noreply.github.com"},
+    {name = "Carlos Daniel", email = "carlos.rocha@ufpi.edu.br"}
+]
+readme = "README.md"
+requires-python = ">=3.13,<4.0"
+dependencies = [
+    "fastapi[standard] (>=0.121.1,<0.122.0)",
+    "uvicorn[standard] (>=0.27.0)",
+    "sqlalchemy (>=2.0.0)",
+    "langchain (>=0.3.0)",
+    "langchain-core (>=0.3.0)",
+    "langchain-google-genai (>=1.0.0)",
+    "google-generativeai (>=0.7.0)",
+    "pydantic (>=2.0.0)",
+    "pydantic-settings (>=2.0.0)",
+    "python-jose[cryptography] (>=3.3.0)",
+    "bcrypt (>=4.1.0)",
+    "python-multipart (>=0.0.6)",
+    "alembic (>=1.13.0)",
+    "taskipy (>=1.14.1)",
+    "aiofiles (>=25.1.0,<26.0.0)"
+]
+
+[tool.taskipy.tasks]
+test = "python -m unittest tests/test_*.py"
+run = "fastapi dev chatbot/app.py --host 0.0.0.0"
+
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"
+
+[tool.poetry.group.dev.dependencies]
+taskipy = "^1.14.1"

@@ -1,0 +1,47 @@
+version: '3.8'
+
+services:
+  chatbot-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: chatbot-api
+    ports:
+      - "8000:8000"
+    environment:
+      # Adicione suas variáveis de ambiente aqui
+      - PYTHONUNBUFFERED=1
+      - "DATABASE_URL=sqlite:///:memory:"
+      # - GOOGLE_API_KEY=${GOOGLE_API_KEY}
+      # - GEMINI_MODEL=gemini-1.5-pro
+    env_file:
+      - .env
+    volumes:
+      # Volume para desenvolvimento (remova em produção)
+      - ./chatbot:/app/chatbot
+    networks:
+      - chatbot-network
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/docs"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 5s
+    # Limites de recursos (opcional, descomente para usar)
+    # deploy:
+    #   resources:
+    #     limits:
+    #       cpus: '1'
+    #       memory: 1G
+    #     reservations:
+    #       cpus: '0.5'
+    #       memory: 512M
+
+networks:
+  chatbot-network:
+    driver: bridge
+
+# Volume para dados persistentes (opcional)
+# volumes:
+#   chatbot-data:
