@@ -1,4 +1,4 @@
-# chatbot-w-user-session
+# Chatbot com autenticação de sessão de usuário
 
 Este repositório contém um chatbot leve com suporte a sessões de usuário, endpoints HTTP e integração com LLMs. O objetivo é fornecer uma base para desenvolvimento local, teste e execução em Docker.
 
